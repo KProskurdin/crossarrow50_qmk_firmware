@@ -7,13 +7,13 @@
 
     #define RGBLIGHT_HUE_STEP   8
     #define RGBLIGHT_SAT_STEP   8
-    #define RGBLIGHT_VAL_STEP   8
+    #define RGBLIGHT_VAL_STEP   16
     #define RGBLIGHT_LIMIT_VAL  128
     #define RGBLIGHT_SLEEP
 
-    #define RGBLIGHT_EFFECT_BREATHING
-    #define RGBLIGHT_EFFECT_RAINBOW_MOOD
-    #define RGBLIGHT_EFFECT_RAINBOW_SWIRL
+    // No animation effects: the lighting layers below cover every LED, so effects are never visible,
+    // and breathing mode silently ignores brightness changes. With no effects compiled in, a mode
+    // stored in EEPROM is reset to static light on boot (rgblight_check_config).
 
     #define TAPPING_TOGGLE 2
     #define PERMISSIVE_HOLD
