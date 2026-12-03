@@ -14,4 +14,12 @@
     #define RGBLIGHT_EFFECT_BREATHING
     #define RGBLIGHT_EFFECT_RAINBOW_MOOD
     #define RGBLIGHT_EFFECT_RAINBOW_SWIRL
+
+    #define TAPPING_TOGGLE 2
+    #define PERMISSIVE_HOLD
+
+    // Lighting layers: recolour the underglow per active layer / Ctrl-GUI swap state
+    #define RGBLIGHT_LAYERS
+    #define RGBLIGHT_LAYERS_RETAIN_VAL          // indicator colours follow the current brightness
+    // #define RGBLIGHT_LAYERS_OVERRIDE_RGB_OFF // show indicators even when RGB is toggled off
 #endif

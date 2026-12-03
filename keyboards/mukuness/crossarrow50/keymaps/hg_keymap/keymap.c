@@ -22,7 +22,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         KC_ESC , KC_Q   , KC_W   , KC_E   , KC_R   , KC_T   , KC_Y   , KC_U   , KC_I   , KC_O   , KC_P   , KC_LBRC, KC_RBRC, KC_BSPC,
         KC_TAB , KC_A   , KC_S   , KC_D   , KC_F   , KC_G   , KC_H   , KC_J   , KC_K   , KC_L   , KC_SCLN, KC_QUOT,          KC_ENT ,
         KC_LSFT,          KC_Z   , KC_X   , KC_C   , KC_V   , KC_B   , KC_N   , KC_M   , KC_COMM, KC_DOT , KC_SLSH, KC_UP  , KC_RSFT,
-                 KC_LGUI, KC_LALT, KC_LCTL, MO(1)  ,      KC_SPC     , MO(2)  , KC_RGUI, KC_RALT,          KC_LEFT, KC_DOWN, KC_RGHT
+                 KC_LGUI, KC_LALT, KC_LCTL, TT(1)  ,      KC_SPC     , TT(2)  , KC_RGUI, KC_RALT,          KC_LEFT, KC_DOWN, KC_RGHT
     ),
     [1] = LAYOUT_8x8(
         // ┌───┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┐
@@ -74,6 +74,64 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     )
 };
 
+// ---------------------------------------------------------------------------
+// Underglow indicators (all RGBLIGHT LEDs are underglow on this board)
+// ---------------------------------------------------------------------------
+#define UNDERGLOW_FIRST 0
+#define UNDERGLOW_COUNT RGBLIGHT_LED_COUNT
+
+// Colours as HUE, SAT, VAL (QMK 0-255 scale; VAL is ignored because of RGBLIGHT_LAYERS_RETAIN_VAL).
+// Unswapped Ctrl/GUI = PC (Windows), swapped = macOS.
+// Same pattern on both OSes so layers stay easy to tell apart:
+//   L0 = pure colour, L1 = clearly different neighbouring hue, L2 = pale/whitish base colour.
+// Keep PC hues within ~40-100 and macOS hues within ~128-200 so the two OSes never overlap.
+#define CLR_PC_L0 85, 255, 255  // green
+#define CLR_PC_L1  48, 255, 255  // lime-yellow
+#define CLR_PC_L2  85, 110, 255  // pale mint (whitish green)
+#define CLR_MAC_L0 170, 255, 255 // blue
+#define CLR_MAC_L1 128, 255, 255 // cyan
+#define CLR_MAC_L2 170, 110, 255 // pale blue (whitish blue)
+#define CLR_L3 0, 255, 255       // red, both OSes
+
+const rgblight_segment_t PROGMEM rgbl_pc0[] = RGBLIGHT_LAYER_SEGMENTS({UNDERGLOW_FIRST, UNDERGLOW_COUNT, CLR_PC_L0});
+const rgblight_segment_t PROGMEM rgbl_pc1[] = RGBLIGHT_LAYER_SEGMENTS({UNDERGLOW_FIRST, UNDERGLOW_COUNT, CLR_PC_L1});
+const rgblight_segment_t PROGMEM rgbl_pc2[] = RGBLIGHT_LAYER_SEGMENTS({UNDERGLOW_FIRST, UNDERGLOW_COUNT, CLR_PC_L2});
+const rgblight_segment_t PROGMEM rgbl_mac0[] = RGBLIGHT_LAYER_SEGMENTS({UNDERGLOW_FIRST, UNDERGLOW_COUNT, CLR_MAC_L0});
+const rgblight_segment_t PROGMEM rgbl_mac1[] = RGBLIGHT_LAYER_SEGMENTS({UNDERGLOW_FIRST, UNDERGLOW_COUNT, CLR_MAC_L1});
+const rgblight_segment_t PROGMEM rgbl_mac2[] = RGBLIGHT_LAYER_SEGMENTS({UNDERGLOW_FIRST, UNDERGLOW_COUNT, CLR_MAC_L2});
+const rgblight_segment_t PROGMEM rgbl_l3[]   = RGBLIGHT_LAYER_SEGMENTS({UNDERGLOW_FIRST, UNDERGLOW_COUNT, CLR_L3});
+
+const rgblight_segment_t *const PROGMEM my_rgb_layers[] =
+    RGBLIGHT_LAYERS_LIST(rgbl_pc0, rgbl_pc1, rgbl_pc2, rgbl_mac0, rgbl_mac1, rgbl_mac2, rgbl_l3);
+
+// Same order as my_rgb_layers; PC0..2 and MAC0..2 must stay consecutive.
+enum { RGBL_PC0, RGBL_PC1, RGBL_PC2, RGBL_MAC0, RGBL_MAC1, RGBL_MAC2, RGBL_L3, RGBL_COUNT };
+
+// Light exactly one indicator: layer 3 is red on both OSes, layers 0-2 depend on the swap state.
+static void update_underglow(layer_state_t state) {
+    uint8_t layer = get_highest_layer(state);
+    uint8_t active;
+    if (layer >= 3) {
+        active = RGBL_L3;
+    } else {
+        active = (keymap_config.swap_lctl_lgui ? RGBL_MAC0 : RGBL_PC0) + layer;
+    }
+    for (uint8_t i = 0; i < RGBL_COUNT; i++) {
+        rgblight_set_layer_state(i, i == active);
+    }
+}
+
+void keyboard_post_init_user(void) {
+    rgblight_layers = my_rgb_layers;
+    // The swap state is persisted in EEPROM, so reflect it right after boot.
+    update_underglow(layer_state);
+}
+
+layer_state_t layer_state_set_user(layer_state_t state) {
+    update_underglow(state);
+    return state;
+}
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     switch (keycode) {
         case CAPS_OR_ALTSHIFT:
@@ -93,4 +151,14 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     }
 
     return true;
+}
+
+// Runs after QMK's magic-keycode handling, so keymap_config already holds the new swap state.
+void post_process_record_user(uint16_t keycode, keyrecord_t *record) {
+    switch (keycode) {
+        case QK_MAGIC_SWAP_LCTL_LGUI:
+        case QK_MAGIC_UNSWAP_LCTL_LGUI:
+            update_underglow(layer_state);
+            break;
+    }
 }
